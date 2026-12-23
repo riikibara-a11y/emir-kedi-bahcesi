@@ -139,12 +139,10 @@ h3+p{margin-top:16px!important}
 #paper:focus{outline:0}
 #mail.open #paper{visibility:visible;animation:unfold .7s cubic-bezier(.2,.8,.2,1) .5s both}
 @keyframes unfold{from{transform:translateY(30px) scale(.55,.3);opacity:0}40%{opacity:1}}
-#paper .txt{font:500 26px/36px Caveat,"Segoe Print","Bradley Hand",cursive;background:repeating-linear-gradient(transparent 0 35px,#c9dbe8 35px 36px);padding-bottom:36px;overflow-wrap:anywhere;white-space:pre-line}
-#paper p{margin:0 0 36px}
-#mail.open #paper p{animation:ink .7s both;animation-delay:calc(1s + var(--i)*.45s)}
+#paper .note{margin:0;padding:28px 0 16px;font:600 clamp(36px,10vw,48px)/1.2 Caveat,"Segoe Print","Bradley Hand",cursive;text-align:center;text-wrap:balance}
+#mail.open #paper .note{animation:ink .7s .9s both}
+#conf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 @keyframes ink{from{opacity:0;transform:translateY(6px)}}
-#paper p.sign{text-align:right;font-weight:600;font-size:34px;margin:0;padding-right:8px}
-#paper .draft{font:500 16px/1.4 "Baloo 2",sans-serif;color:#7b2b24;margin:0 0 16px}
 #paper .btn{width:100%;margin-top:20px;color:#1d3a33}
 </style>
 </head>
@@ -169,6 +167,7 @@ h3+p{margin-top:16px!important}
 </div>
 <div id="toast" role="status"></div>
 <div id="mail" role="dialog" aria-modal="true" aria-label="Emir'in mektubu" hidden>
+  <canvas id="conf" aria-hidden="true"></canvas>
   <button id="env"><svg viewBox="0 0 300 200" aria-hidden="true"><rect width="300" height="200" rx="10" fill="#dc8f9f"/><path d="M10 0H290a10 10 0 0 1 10 10V190a10 10 0 0 1-10 10H10a10 10 0 0 1-10-10V10A10 10 0 0 1 10 0z" fill="#e6a2af"/><path d="M0 14L150 118 300 14V190a10 10 0 0 1-10 10H10a10 10 0 0 1-10-10z" fill="#f3bcc5"/><path d="M4 197L122 98 150 118 178 98 296 197" fill="none" stroke="#dc8f9f" stroke-width="2"/><path class="flap" d="M4 4H296L160 112Q150 119 140 112z" fill="#f8d3d9" stroke="#dc8f9f" stroke-width="2"/><g class="seal"><circle cx="150" cy="108" r="25" fill="#c23b32"/><circle cx="150" cy="108" r="19" fill="#d8513f"/><g fill="#fff"><ellipse cx="150" cy="114" rx="8" ry="6.500"/><circle cx="140.500" cy="106" r="3.200"/><circle cx="146.500" cy="100.500" r="3.400"/><circle cx="153.500" cy="100.500" r="3.400"/><circle cx="159.500" cy="106" r="3.200"/></g></g></svg><span>Mühre dokun</span></button>
   <article id="paper" tabindex="-1"></article>
 </div>
@@ -227,8 +226,8 @@ const UPS=[
  {k:"pond",n:"Süs havuzu",c:45,d:"Sen bahçedeyken her 20 saniyede bir balık verir."},
  {k:"bowl",n:"Büyük mama kabı",c:50,d:"Mama iki kat sevgi kazandırır."}
 ];
-/* ---------- Emir'in mektubu: her tırnak içi bir paragraf. Metin gelince draft:false yap. ---------- */
-const LETTER={draft:true,text:["Buraya Emir'in mektubu gelecek.","Üç ila beş cümle yeter. Her paragraf ayrı ayrı, yazılıyormuş gibi belirir."],sign:"Emir"};
+/* ---------- Emir'in notu ---------- */
+const LETTER="İyiki varsın Tsundere ❤️";
 const RETRY=5,FEED=3;
 
 /* ---------- Kayıt ---------- */
@@ -1416,11 +1415,27 @@ function dress(i,keep){
 }
 const mail=$("mail"),rest=["top","side","bar","sheet"].map($);
 function openMail(){close();home();down=false;rest.forEach(e=>e.inert=true);mail.className="";
-  const p=$("paper");p.innerHTML=(LETTER.draft?'<div class="draft">Taslak: Emir\'in metni gelince bu yazı değişecek.</div>':"")+'<div class="txt"></div><button class="btn" id="mailX">Bahçeye dön</button>';
-  const b=p.querySelector(".txt");[...LETTER.text,LETTER.sign].forEach((t,i,a)=>{const e=document.createElement("p");e.textContent=t;e.style.setProperty("--i",i);if(i===a.length-1)e.className="sign";b.append(e)});
+  const p=$("paper");p.innerHTML='<p class="note"></p><button class="btn" id="mailX">Bahçeye dön</button>';p.querySelector(".note").textContent=LETTER;
   mail.hidden=false;$("env").disabled=false;$("env").focus({preventScroll:true});tone(520,.18,{to:300,type:"triangle"})}
-function closeMail(){if(mail.hidden)return;mail.hidden=true;rest.forEach(e=>e.inert=false)}
-$("env").onclick=()=>{$("env").disabled=true;mail.classList.add("open");$("paper").scrollTop=0;tone(200,.09,{type:"square",v:.05});[659,784,988,1319].forEach((f,i)=>tone(f,.5,{at:.55+i*.16,v:.07,type:"triangle"}));
+/* Konfeti: iki alt köşeden, üç kez patlar. Parti düdüğü: vızıldayan, açılırken tizleşen ses. */
+let cfOn=0;
+function horn(at,p){const a=ac();if(!a)return;const t=a.currentTime+at,d=.62,o=a.createOscillator(),q=a.createOscillator(),l=a.createOscillator(),lg=a.createGain(),f=a.createBiquadFilter(),v=a.createGain();
+  o.type="sawtooth";q.type="square";for(const[z,m]of[[o,1],[q,1.012]]){z.frequency.setValueAtTime(230*p*m,t);z.frequency.exponentialRampToValueAtTime(470*p*m,t+.13);z.frequency.setValueAtTime(470*p*m,t+d-.16);z.frequency.exponentialRampToValueAtTime(250*p*m,t+d)}
+  l.frequency.value=27;lg.gain.value=16*p;l.connect(lg);lg.connect(o.frequency);lg.connect(q.frequency);f.type="bandpass";f.frequency.value=1250*p;f.Q.value=.8;
+  v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(.09,t+.03);v.gain.setValueAtTime(.09,t+d-.16);v.gain.linearRampToValueAtTime(0,t+d);
+  o.connect(f);q.connect(f);f.connect(v).connect(a.destination);for(const z of[o,q,l]){z.start(t);z.stop(t+d+.02)}}
+function popS(at){const a=ac();if(!a)return;const t=a.currentTime+at,n=a.createBufferSource(),f=a.createBiquadFilter(),v=a.createGain();n.buffer=noiseBuf(a,.16);f.type="lowpass";f.frequency.setValueAtTime(5200,t);f.frequency.exponentialRampToValueAtTime(500,t+.14);v.gain.setValueAtTime(.26,t);v.gain.exponentialRampToValueAtTime(.001,t+.15);n.connect(f).connect(v).connect(a.destination);n.start(t);tone(150,.12,{at,to:60,v:.16,type:"triangle"})}
+function party(){
+  const id=++cfOn,B=[.55,1.15,2];B.forEach(popS);horn(.75,1);horn(1.35,1.26);horn(2.15,1.12);if(calm)return;
+  const c=$("conf"),g=c.getContext("2d"),P=[],C=["#ef6f86","#ffc83d","#7cc163","#5fb4cc","#9a7fd1","#fff"];let t=0,l=performance.now(),n=0;
+  const step=ms=>{if(id!==cfOn||mail.hidden)return;const dt=clamp((ms-l)/1000,0,.05);l=ms;t+=dt;const W=innerWidth,Hh=innerHeight,z=Math.min(dpr,2);if(c.width!==Math.round(W*z)||c.height!==Math.round(Hh*z)){c.width=Math.round(W*z);c.height=Math.round(Hh*z)}
+    while(n<B.length&&t>=B[n]){n++;for(const s of[-1,1])for(let i=0;i<60;i++){const a=R(.95,1.5),v=R(1,2.3)*Hh;P.push({x:s<0?-6:W+6,y:Hh*.96,vx:-s*Math.cos(a)*v*Math.min(1.5,.55+W/1100),vy:-Math.sin(a)*v,r:R(TAU),q:R(-9,9),w:R(6,11),h:R(9,16),k:R(TAU),c:C[R(6)|0],o:i%4===0})}}
+    g.setTransform(z,0,0,z,0,0);g.clearRect(0,0,W,Hh);
+    for(let i=P.length;i--;){const p=P[i],e=Math.exp(-dt*1.5);p.vx*=e;p.vy=p.vy*e+Hh*.95*dt;p.x+=(p.vx+Math.sin(t*3+p.k)*24)*dt;p.y+=p.vy*dt;p.r+=p.q*dt;if(p.y>Hh+30&&p.vy>0){P.splice(i,1);continue}
+      g.save();g.translate(p.x,p.y);g.rotate(p.r);g.scale(1,Math.cos(t*7+p.k));if(p.o)E(g,0,0,p.w*.5,p.w*.5,p.c);else{g.fillStyle=p.c;g.fillRect(-p.w/2,-p.h/2,p.w,p.h)}g.restore()}
+    if(P.length||n<B.length)requestAnimationFrame(step);else g.clearRect(0,0,W,Hh)};requestAnimationFrame(step)}
+function closeMail(){if(mail.hidden)return;mail.hidden=true;cfOn++;$("conf").width=1;rest.forEach(e=>e.inert=false)}
+$("env").onclick=()=>{$("env").disabled=true;mail.classList.add("open");$("paper").scrollTop=0;tone(200,.09,{type:"square",v:.05});party();
   const first=!S.mail;S.mail=1;save();setTimeout(()=>{if(!mail.hidden)$("paper").focus({preventScroll:true})},600);mail.dataset.first=first?1:""};
 $("paper").addEventListener("click",e=>{if(e.target.id!=="mailX")return;closeMail();if(mail.dataset.first)toast("Mektup posta kutusunda, istediğin zaman yeniden okuyabilirsin")});
 function petK(k){
@@ -1487,7 +1502,6 @@ addEventListener("resize",()=>{const a=w,b=yG,c=yB;resize();herd.forEach(k=>{k.x
 
 dressUp();resize();sync();hud();
 if(S.started){close();home();gift()}else intro();
-if(LETTER.draft&&location.hash==="#mektup")openMail(); // sadece taslakken önizleme
 if(document.fonts)document.fonts.load('600 16px "Baloo 2"').catch(()=>{});
 requestAnimationFrame(frame);
 }
